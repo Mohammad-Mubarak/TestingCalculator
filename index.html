@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Percent Quick View</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Opt-in to system light/dark to avoid flashes -->
+  <meta name="color-scheme" content="light dark" />
+
+  <style>
+    :root{
+      color-scheme: light dark;
+
+      /* Trading-style palette (light) */
+      --bg: #0b0c0f;
+      --card: #0f1115;
+      --text: #e6e7eb;
+      --muted: #a1a6ae;
+      --border: #1f232b;
+
+      --up: #16c784;
+      --down: #ea3943;
+      --chip-bg: rgba(255,255,255,.06);
+
+      --radius: 10px;
+      --radius-sm: 8px;
+
+      --space-1: .5rem;
+      --space-2: .75rem;
+      --space-3: 1rem;
+
+      --font-base: 16px;
+      --font-title: 1.15rem;
+    }
+
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg: #ffffff;
+        --card: #ffffff;
+        --text: #111319;
+        --muted: #626b7a;
+        --border: #e6e8ee;
+        --chip-bg: rgba(0,0,0,.06);
+      }
+    }
+
+    /* Base */
+    html, body { height: 100%; }
+    body{
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      font-size: var(--font-base);
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
+      max-width: 920px;
+      margin: 2rem auto;
+      padding: 0 var(--space-3);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1{
+      font-size: var(--font-title);
+      margin: 0 0 .5rem;
+    }
+
+    label{ display:block; margin-bottom:.5rem; }
+    .hint{ color: var(--muted); margin-top:.5rem; }
+
+    /* Input */
+    input[type="number"]{
+      width: 100%;
+      font-size: 1rem;
+      padding: .65rem .8rem;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      outline: none;
+      transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease;
+    }
+    input[type="number"]::placeholder{ color: var(--muted); }
+    input[type="number"]:focus-visible{
+      border-color: var(--up);
+      box-shadow: 0 0 0 3px rgba(22,199,132,.2);
+    }
+
+    .section-title{ margin-top: 1rem; color: var(--muted); font-size:.95rem; }
+
+    /* Table container for overflow on small screens */
+    .table-wrap{
+      margin-top: .5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: auto;
+    }
+
+    table{
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th{
+      text-align: left;
+      font-weight: 600;
+      color: var(--muted);
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      z-index: 1;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th, td{ padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
+
+    tbody tr:hover{ background: rgba(255,255,255,.03); }
+    @media (prefers-color-scheme: light){
+      tbody tr:hover{ background: rgba(0,0,0,.03); }
+    }
+
+    .num{ text-align: right; }
+
+    /* Percentage chip */
+    .chip{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 4.25rem;
+      padding: .35rem .5rem;
+      border-radius: var(--radius-sm);
+      background: var(--chip-bg);
+      font-weight: 600;
+    }
+    .up{ color: var(--up); }
+    .down{ color: var(--down); }
+
+    /* Empty state inside table */
+    .empty{
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Percent quick view</h1>
+
+  <label for="base">Base number</label>
+  <input id="base" type="number" inputmode="decimal" placeholder="Enter a number (e.g., 10000)" />
+  <div class="hint">Shows +1%..+5% and −1%..−5% in a trading‑style table.</div>
+
+  <div class="section-title">Results</div>
+
+  <div class="table-wrap" aria-live="polite">
+    <table aria-describedby="table-caption">
+      <caption id="table-caption" class="sr-only" hidden>Percentage changes</caption>
+      <thead>
+        <tr>
+          <th scope="col">Percentage</th>
+          <th scope="col" class="num">How much</th>
+          <th scope="col" class="num">New total</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const base = document.getElementById('base');
+    const rows = document.getElementById('rows');
+
+    // Locale-aware number formatting
+    const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+
+    function computeChange(n, p){
+      return n * p / 100;
+    }
+
+    function makeRow(pct, change, total){
+      const tr = document.createElement('tr');
+
+      const tdPct = document.createElement('td');
+      const chip = document.createElement('span');
+      chip.className = 'chip ' + (pct >= 0 ? 'up' : 'down');
+      const sign = pct > 0 ? '+' : (pct < 0 ? '−' : '');
+      chip.textContent = sign + Math.abs(pct) + '%';
+      tdPct.appendChild(chip);
+
+      const tdChange = document.createElement('td');
+      tdChange.className = 'num ' + (pct >= 0 ? 'up' : 'down');
+      const changeSign = change > 0 ? '+' : (change < 0 ? '−' : '');
+      tdChange.textContent = changeSign + nf.format(Math.abs(change));
+
+      const tdTotal = document.createElement('td');
+      tdTotal.className = 'num';
+      tdTotal.textContent = nf.format(total);
+
+      tr.appendChild(tdPct);
+      tr.appendChild(tdChange);
+      tr.appendChild(tdTotal);
+      return tr;
+    }
+
+    function render(){
+      const n = Number.parseFloat(base.value);
+      rows.innerHTML = '';
+
+      if (Number.isNaN(n)){
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 3;
+        td.className = 'empty';
+        td.textContent = 'Enter a valid number to see percentage values.';
+        tr.appendChild(td);
+        rows.appendChild(tr);
+        return;
+      }
+
+      // +1% to +5%
+      for (let p = 1; p <= 5; p++){
+        const change = computeChange(n, p);
+        const total = n + change;
+        rows.appendChild(makeRow(p, change, total));
+      }
+
+      // −1% to −5%
+      for (let p = -1; p >= -5; p--){
+        const change = computeChange(n, p);
+        const total = n + change;
+        rows.appendChild(makeRow(p, change, total));
+      }
+    }
+
+    base.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
